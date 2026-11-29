@@ -422,7 +422,7 @@
                                                                             @if(is_array($q->answer_key))
                                                                                 {{ implode(', ', $q->answer_key) }}
                                                                             @else
-                                                                                {{ $q->answer_key ?: '-' }}
+                                                                                {{ Str::limit(strip_tags($q->answer_key), 100) ?: '-' }}
                                                                             @endif
                                                                         </div>
                                                                     </td>

@@ -194,4 +194,39 @@ class AnswerKeyConversionTest extends TestCase
           $result = AnswerKeyHelper::letterToIndexFormat('A');
           $this->assertEquals(0, $result);
      }
+
+     /** @test */
+     public function question_model_handles_essay_answer_key_greater_than_255_chars()
+     {
+          $longAnswer = str_repeat('Jawaban esai yang cukup panjang dan detail. ', 15); // > 600 chars
+          $this->assertGreaterThan(255, strlen($longAnswer));
+
+          $question = new Question([
+               'exam_id' => 1,
+               'question_type_id' => '3', // Essay
+               'question_text' => 'Jelaskan secara detail',
+               'answer_key' => $longAnswer,
+               'points' => 10,
+               'created_by' => 1
+          ]);
+
+          $this->assertEquals($longAnswer, $question->answer_key);
+          $this->assertEquals($longAnswer, $question->getAttributes()['answer_key']);
+     }
+
+     /** @test */
+     public function question_model_preserves_essay_answer_key_casing()
+     {
+          $essayAnswer = 'Ini adalah Kunci Jawaban dengan Huruf Campuran (Mixed Case)';
+          $question = new Question([
+               'exam_id' => 1,
+               'question_type_id' => '3',
+               'question_text' => 'Soal Essay',
+               'answer_key' => $essayAnswer,
+               'points' => 5,
+               'created_by' => 1
+          ]);
+
+          $this->assertEquals($essayAnswer, $question->answer_key);
+     }
 }

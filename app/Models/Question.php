@@ -129,6 +129,12 @@ class Question extends Model
             return AnswerKeyHelper::indexToLetter((int)$value);
         }
 
+        // For essay questions (type 3), return original text without uppercasing
+        $questionType = $this->question_type_id ?? $this->attributes['question_type_id'] ?? null;
+        if ($questionType == '3') {
+            return $value;
+        }
+
         return strtoupper(trim($value));
     }
 

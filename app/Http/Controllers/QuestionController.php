@@ -104,7 +104,7 @@ class QuestionController extends Controller
                     'question_text' => 'required_without:question_image|string|nullable',
                     'question_image' => 'required_without:question_text|nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
                     'choices' => 'required|array|min:2',
-                    'choices.*' => 'required_without:choice_images.*|string|nullable|max:255',
+                    'choices.*' => 'required_without:choice_images.*|string|nullable',
                     'choice_images.*' => 'required_without:choices.*|nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
                     'answer_key' => 'required|array|min:1',
                     'answer_key.*' => 'required|integer|in:' . $validChoiceKeys,
@@ -141,7 +141,7 @@ class QuestionController extends Controller
                 $validated = $request->validate([
                     'question_text' => 'required|string',
                     'question_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
-                    'answer_key' => 'required|string|max:255',
+                    'answer_key' => 'required|string',
                     'points' => 'required|numeric'
                 ]);
                 $validated['choices'] = null;
@@ -343,7 +343,7 @@ class QuestionController extends Controller
                     'question_text' => 'required|string',
                     'question_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
                     'choices' => 'required|array|min:2',
-                    'choices.*' => 'required|string|max:255',
+                    'choices.*' => 'required|string',
                     'choice_images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
                     'answer_key' => 'required|array|min:1',
                     'answer_key.*' => 'required|integer|in:' . $validChoiceKeys,
@@ -359,7 +359,7 @@ class QuestionController extends Controller
                 $validated = $request->validate([
                     'question_text' => 'required|string',
                     'question_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
-                    'answer_key' => 'required|string|max:255',
+                    'answer_key' => 'required|string',
                     'points' => 'required|numeric'
                 ]);
                 $validated['choices'] = null;
