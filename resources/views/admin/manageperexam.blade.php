@@ -1345,7 +1345,7 @@
                                 textareas.forEach(textarea => {
                                     tinymce.init({
                                         target: textarea,
-                                        height: 280,
+                                        height: (textarea.name === 'question_text' || textarea.name === 'answer_key') ? 240 : 160,
                                         menubar: false,
                                         plugins: 'lists link table code',
                                         toolbar: 'bold italic | bullist numlist | link table | code',
@@ -1353,7 +1353,15 @@
                                         statusbar: false,
                                         license_key: 'gpl',
                                         skin_url: '{{ asset('tinymce/skins/ui/oxide') }}',
-                                        content_css: '{{ asset('tinymce/skins/content/default/content.min.css') }}'
+                                        content_css: '{{ asset('tinymce/skins/content/default/content.min.css') }}',
+                                        setup: function(editor) {
+                                            editor.on('input change keyup', function() {
+                                                editor.save();
+                                                if (textarea.name && textarea.name.startsWith('choices')) {
+                                                    loadAnswerKeyChoices(questionId);
+                                                }
+                                            });
+                                        }
                                     });
                                 });
 
@@ -1379,6 +1387,136 @@
                         });
                 }
 
+                function previewModalChoiceImage(input, key) {
+                    const preview = document.getElementById('edit_choice_image_preview_' + key);
+                    if (!preview) return;
+                    const img = preview.querySelector('img');
+                    if (!img) return;
+
+                    if (input.files && input.files[0]) {
+                        const reader = new FileReader();
+                        reader.onload = function(e) {
+                            img.src = e.target.result;
+                            preview.classList.remove('hidden');
+                        }
+                        reader.readAsDataURL(input.files[0]);
+                    } else {
+                        preview.classList.add('hidden');
+                    }
+                }
+
+                function reindexModalChoices() {
+                    const container = document.getElementById('edit-choices-container-modal');
+                    if (!container) return;
+                    const items = container.querySelectorAll('.edit-choice-item');
+                    items.forEach((item, idx) => {
+                        const newId = (idx + 1).toString();
+                        const letter = String.fromCharCode(65 + idx); // 0->A, 1->B...
+                        item.dataset.choiceId = newId;
+
+                        const label = item.querySelector('.choice-label');
+                        if (label) label.textContent = `Pilihan ${letter}`;
+
+                        const textarea = item.querySelector('textarea');
+                        if (textarea) textarea.name = `choices[${newId}]`;
+
+                        const fileInput = item.querySelector('input[type="file"]');
+                        if (fileInput) {
+                            fileInput.name = `choice_images[${newId}]`;
+                            fileInput.setAttribute('onchange', `previewModalChoiceImage(this, '${newId}')`);
+                        }
+
+                        const previewDiv = item.querySelector('[id^="edit_choice_image_preview_"]');
+                        if (previewDiv) {
+                            previewDiv.id = `edit_choice_image_preview_${newId}`;
+                        }
+                    });
+                }
+
+                function removeModalChoice(btn) {
+                    const container = document.getElementById('edit-choices-container-modal');
+                    if (!container) return;
+                    const items = container.querySelectorAll('.edit-choice-item');
+                    if (items.length <= 2) {
+                        alert('Minimal harus ada 2 pilihan jawaban.');
+                        return;
+                    }
+                    const item = btn.closest('.edit-choice-item');
+                    if (item) {
+                        const textarea = item.querySelector('textarea');
+                        if (textarea && typeof tinymce !== 'undefined') {
+                            tinymce.remove(textarea);
+                        }
+                        item.remove();
+                        reindexModalChoices();
+                        loadAnswerKeyChoices();
+                    }
+                }
+
+                function addModalChoice() {
+                    const container = document.getElementById('edit-choices-container-modal');
+                    if (!container) return;
+
+                    const items = container.querySelectorAll('.edit-choice-item');
+                    const newIdx = items.length + 1;
+                    const letter = String.fromCharCode(64 + newIdx); // 1->A, 2->B...
+
+                    const div = document.createElement('div');
+                    div.className = 'edit-choice-item border-l-4 border-blue-400 pl-4 py-2 bg-gray-50/50 rounded-r mb-3';
+                    div.dataset.choiceId = newIdx.toString();
+                    div.innerHTML = `
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-gray-700 choice-label">Pilihan ${letter}</span>
+                                <button type="button" class="text-red-500 hover:text-red-700 text-xs flex items-center gap-1 remove-edit-choice" onclick="removeModalChoice(this)">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                    Hapus
+                                </button>
+                            </div>
+                            <textarea name="choices[${newIdx}]" rows="2"
+                                class="tinymce-editor block w-full border-gray-300 rounded-md"></textarea>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600">Gambar Pilihan (Opsional)</label>
+                                <input type="file" name="choice_images[${newIdx}]" accept="image/*"
+                                    class="block w-full mt-1 text-xs text-gray-500 file:mr-2 file:py-1 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100"
+                                    onchange="previewModalChoiceImage(this, '${newIdx}')">
+                                <div id="edit_choice_image_preview_${newIdx}" class="hidden mt-2 p-2 bg-gray-100 rounded">
+                                    <p class="text-xs font-medium text-gray-600 mb-1">Preview Gambar Baru:</p>
+                                    <img src="" alt="New Preview" class="max-w-xs rounded max-h-32">
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(div);
+
+                    // Initialize TinyMCE for the new textarea
+                    const newTextarea = div.querySelector('textarea.tinymce-editor');
+                    if (newTextarea && typeof tinymce !== 'undefined') {
+                        tinymce.init({
+                            target: newTextarea,
+                            height: 160,
+                            menubar: false,
+                            plugins: 'lists link table code',
+                            toolbar: 'bold italic | bullist numlist | link table | code',
+                            branding: false,
+                            statusbar: false,
+                            license_key: 'gpl',
+                            skin_url: '{{ asset('tinymce/skins/ui/oxide') }}',
+                            content_css: '{{ asset('tinymce/skins/content/default/content.min.css') }}',
+                            setup: function(editor) {
+                                editor.on('input change keyup', function() {
+                                    editor.save();
+                                    loadAnswerKeyChoices();
+                                });
+                            }
+                        });
+                    }
+
+                    loadAnswerKeyChoices();
+                }
+
                 function loadAnswerKeyChoices(questionId) {
                     const questionTypeEl = document.getElementById('questionType');
                     if (!questionTypeEl) return;
@@ -1395,32 +1533,29 @@
                     const choiceElements = choicesContainer.querySelectorAll('.edit-choice-item');
                     if (choiceElements.length === 0) return;
 
-                    // Read answer key letters from the hidden input injected by the modal partial.
-                    // Convert letters (A/B/C/D/E) to 1-based indices (1/2/3/4/5) to match
-                    // each choice's data-choice-id attribute (which uses 1-based indexing).
-                    const letterToIdx = {
-                        'A': 1,
-                        'B': 2,
-                        'C': 3,
-                        'D': 4,
-                        'E': 5
-                    };
-                    let selectedIndices = [];
-                    const answerKeyDataEl = document.getElementById('modal-answer-key-data');
-                    if (answerKeyDataEl) {
-                        try {
-                            const letters = JSON.parse(answerKeyDataEl.value);
-                            if (Array.isArray(letters)) {
-                                selectedIndices = letters.map(l => {
-                                    if (typeof l === 'string' && l.match(/^[A-E]$/i)) {
-                                        const idx = letterToIdx[l.toUpperCase()];
-                                        return idx !== undefined ? idx.toString() : null;
-                                    }
-                                    return l !== null && l !== undefined ? l.toString() : null;
-                                }).filter(v => v !== null);
+                    // Check if user has already checked an answer in the UI
+                    const currentlyChecked = Array.from(answerKeyContainer.querySelectorAll('input[name="answer_key[]"]:checked'))
+                                                  .map(input => input.value);
+
+                    let selectedIndices = currentlyChecked;
+
+                    // If nothing currently checked in UI, fall back to initial stored answer key
+                    if (selectedIndices.length === 0) {
+                        const answerKeyDataEl = document.getElementById('modal-answer-key-data');
+                        if (answerKeyDataEl) {
+                            try {
+                                const letters = JSON.parse(answerKeyDataEl.value);
+                                if (Array.isArray(letters)) {
+                                    selectedIndices = letters.map(l => {
+                                        if (typeof l === 'string' && l.match(/^[A-Z]$/i)) {
+                                            return (l.toUpperCase().charCodeAt(0) - 64).toString();
+                                        }
+                                        return l !== null && l !== undefined ? l.toString() : null;
+                                    }).filter(v => v !== null);
+                                }
+                            } catch (e) {
+                                console.warn('loadAnswerKeyChoices: failed to parse modal-answer-key-data', e);
                             }
-                        } catch (e) {
-                            console.warn('loadAnswerKeyChoices: failed to parse modal-answer-key-data', e);
                         }
                     }
 
@@ -1432,16 +1567,25 @@
 
                     let checkboxesHTML = '';
                     choiceElements.forEach((choice, index) => {
-                        const choiceId = choice.dataset.choiceId.toString();
-                        const choiceText = choice.querySelector('textarea').value.trim() || `Pilihan ${index+1}`;
+                        const choiceId = choice.dataset.choiceId ? choice.dataset.choiceId.toString() : (index + 1).toString();
+                        const letter = String.fromCharCode(65 + index);
+                        const textarea = choice.querySelector('textarea');
+                        let rawText = '';
+                        if (textarea) {
+                            if (typeof tinymce !== 'undefined' && tinymce.get(textarea.id)) {
+                                rawText = tinymce.get(textarea.id).getContent();
+                            } else {
+                                rawText = textarea.value;
+                            }
+                        }
+                        let displayText = rawText.replace(/<[^>]*>?/gm, '').trim() || `Pilihan ${letter}`;
                         const isChecked = selectedIndices.includes(choiceId);
-                        // strip text dari tag html untuk ditampilkan di answer key
-                         let displayText = choiceText.replace(/<[^>]*>?/gm, '').trim() || `Pilihan ${index+1}`;
 
                         checkboxesHTML += `
-                            <label class="flex items-center gap-2 mb-2">
-                                <input type="${inputType}" name="answer_key[]" value="${choiceId}" ${isChecked ? 'checked' : ''}>
-                                <span class="text-sm">${displayText.substring(0, 100)}</span>
+                            <label class="flex items-center gap-2 mb-2 p-1.5 rounded hover:bg-gray-50 cursor-pointer">
+                                <input type="${inputType}" name="answer_key[]" value="${choiceId}" ${isChecked ? 'checked' : ''} class="text-blue-600 focus:ring-blue-500 rounded">
+                                <span class="text-sm font-semibold text-gray-700">[${letter}]</span>
+                                <span class="text-sm text-gray-600">${displayText.substring(0, 100)}</span>
                             </label>
                         `;
                     });

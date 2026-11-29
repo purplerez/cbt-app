@@ -47,13 +47,33 @@
     {{-- Answer Choices (for non-essay questions) --}}
     @if ($question->question_type_id != 3)
         <div>
-            <label class="block text-sm font-medium text-gray-700">Pilihan Jawaban</label>
+            <div class="flex items-center justify-between mb-2">
+                <label class="block text-sm font-medium text-gray-700">Pilihan Jawaban</label>
+                <button type="button" onclick="addModalChoice()"
+                    class="px-2.5 py-1 text-xs font-medium text-white bg-blue-600 rounded hover:bg-blue-700 inline-flex items-center gap-1 shadow-sm transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                    + Add Choice
+                </button>
+            </div>
             <div id="edit-choices-container-modal" class="space-y-4">
                 @if (!empty($choices))
                     @foreach ($choices as $key => $choice)
-                        <div class="edit-choice-item border-l-4 border-blue-400 pl-4"
+                        <div class="edit-choice-item border-l-4 border-blue-400 pl-4 py-2 bg-gray-50/50 rounded-r mb-3"
                             data-choice-id="{{ $key }}">
                             <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold text-gray-700 choice-label">
+                                        Pilihan {{ chr(64 + (int)$key) }}
+                                    </span>
+                                    <button type="button" class="text-red-500 hover:text-red-700 text-xs flex items-center gap-1 remove-edit-choice" onclick="removeModalChoice(this)">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                        </svg>
+                                        Hapus
+                                    </button>
+                                </div>
                                 <textarea name="choices[{{ $key }}]" rows="2"
                                     class="tinymce-editor block w-full border-gray-300 rounded-md">{{ $choice }}</textarea>
 
@@ -61,7 +81,8 @@
                                     <label class="block text-xs font-medium text-gray-600">Gambar Pilihan
                                         (Opsional)</label>
                                     <input type="file" name="choice_images[{{ $key }}]" accept="image/*"
-                                        class="block w-full mt-1 text-xs text-gray-500 file:mr-2 file:py-1 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100">
+                                        class="block w-full mt-1 text-xs text-gray-500 file:mr-2 file:py-1 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100"
+                                        onchange="previewModalChoiceImage(this, '{{ $key }}')">
 
                                     {{-- Current Image Preview --}}
                                     @if (isset($choicesImages[$key]))
@@ -84,6 +105,14 @@
                     @endforeach
                 @endif
             </div>
+
+            <button type="button" onclick="addModalChoice()"
+                class="px-3 py-1.5 mt-3 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700 inline-flex items-center gap-1.5 shadow-sm transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                </svg>
+                + Add Choice
+            </button>
         </div>
 
         {{-- Answer Key --}}

@@ -77,14 +77,30 @@
                         <!-- Choices (if not essay) -->
                         @if($question->question_type_id != '3')
                             <div class="mb-6">
-                                <label class="block text-sm font-medium text-gray-700 mb-4">Pilihan Jawaban</label>
+                                <div class="flex items-center justify-between mb-4">
+                                    <label class="block text-sm font-medium text-gray-700">Pilihan Jawaban</label>
+                                    <button type="button" onclick="addPageChoice()" class="px-2.5 py-1 text-xs font-medium text-white bg-blue-600 rounded hover:bg-blue-700 inline-flex items-center gap-1 shadow-sm transition">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                        </svg>
+                                        + Add Choice
+                                    </button>
+                                </div>
                                 <div id="choicesContainer" class="space-y-4">
                                     @forelse($choices as $key => $choice)
-                                        <div class="flex items-start gap-4 p-4 border border-gray-300 rounded-lg bg-gray-50">
+                                        <div class="choice-item flex items-start gap-4 p-4 border border-gray-300 rounded-lg bg-gray-50" data-choice-id="{{ $key }}">
                                             <div class="flex-1">
-                                                <label class="block text-xs font-medium text-gray-600 mb-2">
-                                                    Pilihan {{ chr(64 + $key) }}
-                                                </label>
+                                                <div class="flex items-center justify-between mb-2">
+                                                    <label class="choice-label block text-xs font-medium text-gray-600">
+                                                        Pilihan {{ chr(64 + $key) }}
+                                                    </label>
+                                                    <button type="button" class="text-red-500 hover:text-red-700 text-xs flex items-center gap-1" onclick="removePageChoice(this)">
+                                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                                        </svg>
+                                                        Hapus
+                                                    </button>
+                                                </div>
                                                 <textarea name="choices[{{ $key }}]" rows="2" class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Masukkan teks pilihan">{{ $choice }}</textarea>
                                             </div>
                                             <div class="flex-shrink-0">
@@ -98,6 +114,12 @@
                                         <p class="text-gray-500 text-sm">Tidak ada pilihan jawaban</p>
                                     @endforelse
                                 </div>
+                                <button type="button" onclick="addPageChoice()" class="mt-4 px-3 py-1.5 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700 inline-flex items-center gap-1.5 shadow-sm transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                                    </svg>
+                                    + Add Choice
+                                </button>
                                 <x-input-error :messages="$errors->get('choices')" class="mt-2" />
                                 <x-input-error :messages="$errors->get('answer_key')" class="mt-2" />
                             </div>
@@ -149,4 +171,73 @@
             @endif
         </div>
     </div>
+
+    <script>
+        function reindexPageChoices() {
+            const container = document.getElementById('choicesContainer');
+            if (!container) return;
+            const items = container.querySelectorAll('.choice-item');
+            items.forEach((item, idx) => {
+                const newId = idx + 1;
+                const letter = String.fromCharCode(64 + newId);
+                item.dataset.choiceId = newId;
+
+                const label = item.querySelector('.choice-label');
+                if (label) label.textContent = `Pilihan ${letter}`;
+
+                const textarea = item.querySelector('textarea');
+                if (textarea) textarea.name = `choices[${newId}]`;
+
+                const checkbox = item.querySelector('input[type="checkbox"], input[type="radio"]');
+                if (checkbox) checkbox.value = newId;
+            });
+        }
+
+        function removePageChoice(btn) {
+            const container = document.getElementById('choicesContainer');
+            if (!container) return;
+            const items = container.querySelectorAll('.choice-item');
+            if (items.length <= 2) {
+                alert('Minimal harus ada 2 pilihan jawaban.');
+                return;
+            }
+            btn.closest('.choice-item').remove();
+            reindexPageChoices();
+        }
+
+        function addPageChoice() {
+            const container = document.getElementById('choicesContainer');
+            if (!container) return;
+            const items = container.querySelectorAll('.choice-item');
+            const newId = items.length + 1;
+            const letter = String.fromCharCode(64 + newId);
+
+            const div = document.createElement('div');
+            div.className = 'choice-item flex items-start gap-4 p-4 border border-gray-300 rounded-lg bg-gray-50';
+            div.dataset.choiceId = newId;
+            div.innerHTML = `
+                <div class="flex-1">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="choice-label block text-xs font-medium text-gray-600">
+                            Pilihan ${letter}
+                        </label>
+                        <button type="button" class="text-red-500 hover:text-red-700 text-xs flex items-center gap-1" onclick="removePageChoice(this)">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                            Hapus
+                        </button>
+                    </div>
+                    <textarea name="choices[${newId}]" rows="2" class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Masukkan teks pilihan"></textarea>
+                </div>
+                <div class="flex-shrink-0">
+                    <label class="flex items-center gap-2 pt-8">
+                        <input type="checkbox" name="answer_key[]" value="${newId}" class="rounded border-gray-300 text-blue-600">
+                        <span class="text-sm text-gray-600">Jawaban Benar</span>
+                    </label>
+                </div>
+            `;
+            container.appendChild(div);
+        }
+    </script>
 </x-app-layout>
