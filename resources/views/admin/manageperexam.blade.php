@@ -862,7 +862,8 @@
                                                 </form>
                                                 <button type="button" id="btnRecalculateScores"
                                                     onclick="openRecalculateModal()"
-                                                    class="px-4 py-2 text-sm font-medium text-white transition bg-amber-600 rounded-md hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                                    style="background-color: #d97706; color: #ffffff;"
+                                                    class="px-4 py-2 text-sm font-medium text-white transition bg-yellow-600 rounded-md hover:bg-yellow-700 focus:outline-none whitespace-nowrap">
                                                     Hitung Ulang Nilai
                                                 </button>
                                             </div>
@@ -936,7 +937,7 @@
 
                         <div id="recalcStatusBanner" class="hidden p-3 text-sm rounded-md"></div>
 
-                        <div class="overflow-x-auto border rounded-lg max-h-[55vh] overflow-y-auto">
+                        <div class="overflow-x-auto border rounded-lg" style="max-height: 55vh; overflow-y: auto;">
                             <table class="min-w-full divide-y divide-gray-200">
                                 <thead class="bg-gray-50 sticky top-0 z-10">
                                     <tr>
@@ -970,6 +971,7 @@
                                 Tutup
                             </button>
                             <button type="button" id="btnApplyRecalc" onclick="runRecalculate(false)"
+                                style="background-color: #2563eb; color: #ffffff;"
                                 class="hidden px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700">
                                 Terapkan Perubahan
                             </button>
