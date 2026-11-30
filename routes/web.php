@@ -211,6 +211,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     //Route for Scores
     Route::get('exam/{exam}/scores/export', [ExamScoreController::class, 'exportPDF'])
         ->name('exam.scores.export');
+    Route::post('exam/{exam}/scores/recalculate', [ExamScoreController::class, 'recalculateScores'])
+        ->name('exam.scores.recalculate');
 
     // Force Submit Routes
     Route::post('exam-sessions/{examSession}/force-submit', [\App\Http\Controllers\ForceSubmitController::class, 'forceSubmitSession'])
@@ -565,6 +567,8 @@ Route::middleware(['auth', 'role:super'])->prefix('super')->name('super.')->grou
     // Route for Scores
     Route::get('exam/{exam}/scores/export', [ExamScoreController::class, 'exportPDF'])
         ->name('exam.scores.export');
+    Route::post('exam/{exam}/scores/recalculate', [ExamScoreController::class, 'recalculateScores'])
+        ->name('exam.scores.recalculate');
 
     // Force Submit Routes
     Route::post('exam-sessions/{examSession}/force-submit', [\App\Http\Controllers\ForceSubmitController::class, 'forceSubmitSession'])

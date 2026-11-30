@@ -13,10 +13,15 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Str;
 use App\Models\School;
 use App\Models\Grade;
+use App\Services\ExamScoringService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ExamScoreController extends Controller
 {
+    public function __construct(protected ExamScoringService $scoringService)
+    {
+    }
     public function exportPDF(Request $request, $examId)
     {
 
@@ -97,6 +102,62 @@ class ExamScoreController extends Controller
             return $pdf->download('nilai-ujian-' . Str::slug($exam->name) . '.pdf');
         } catch (\Exception $e) {
             return back()->with('error', 'Error exporting scores: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Preview or apply score recalculation for all submitted sessions of an exam.
+     */
+    public function recalculateScores(Request $request, $examId)
+    {
+        $validated = $request->validate([
+            'school_id' => 'nullable|integer|exists:schools,id',
+            'dry_run' => 'nullable|boolean',
+        ]);
+
+        try {
+            $schoolId = !empty($validated['school_id']) ? (int) $validated['school_id'] : null;
+            $dryRun = $request->has('dry_run') ? filter_var($request->input('dry_run'), FILTER_VALIDATE_BOOLEAN) : true;
+
+            $result = $this->scoringService->recalculateExamScores((int) $examId, $schoolId, $dryRun);
+
+            if (!$dryRun) {
+                $user = auth()->user();
+                $changedItems = array_values(array_filter($result['items'], fn ($item) => $item['changed']));
+
+                logActivity("{$user->name} (ID: {$user->id}) melakukan hitung ulang nilai ujian #{$examId} ({$result['exam_title']}): {$result['changed_count']} dari {$result['total_sessions']} sesi diperbarui.");
+
+                Log::info('Exam scores recalculated', [
+                    'exam_id' => (int) $examId,
+                    'exam_title' => $result['exam_title'],
+                    'school_id' => $schoolId,
+                    'admin_user_id' => $user->id,
+                    'total_sessions' => $result['total_sessions'],
+                    'changed_count' => $result['changed_count'],
+                    'changes' => array_map(fn ($item) => [
+                        'session_id' => $item['session_id'],
+                        'nis' => $item['nis'],
+                        'student_name' => $item['student_name'],
+                        'school_name' => $item['school_name'],
+                        'old_score' => $item['old_score'],
+                        'new_score' => $item['new_score'],
+                        'diff' => $item['diff'],
+                    ], $changedItems),
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => $dryRun
+                    ? "Preview selesai: {$result['changed_count']} dari {$result['total_sessions']} siswa mengalami perubahan nilai."
+                    : "Berhasil menghitung ulang: {$result['changed_count']} dari {$result['total_sessions']} nilai siswa telah diperbarui.",
+                'data' => $result,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menghitung ulang nilai: ' . $e->getMessage(),
+            ], 500);
         }
     }
 }

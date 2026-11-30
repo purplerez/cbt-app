@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\Exam;
 use App\Models\Question;
 use App\Models\ExamSession;
 use App\Models\StudentAnswer;
 use App\Helpers\AnswerKeyHelper;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class ExamScoringService
 {
@@ -377,5 +380,154 @@ class ExamScoringService
                'pass_rate' => round($passRate, 2),
                'grade_distribution' => $gradeDistribution
           ];
+     }
+
+     /**
+      * Recalculate scores for all submitted sessions of an exam.
+      * Supports dry-run preview mode without mutating the database.
+      *
+      * @param int $examId
+      * @param int|null $schoolId
+      * @param bool $dryRun
+      * @return array
+      */
+     public function recalculateExamScores(int $examId, ?int $schoolId = null, bool $dryRun = true): array
+     {
+          $exam = Exam::findOrFail($examId);
+          $questions = Question::where('exam_id', $examId)->orderBy('id')->get();
+
+          $questionMeta = [];
+          foreach ($questions as $idx => $question) {
+               $questionMeta[$question->id] = [
+                    'no' => $idx + 1,
+                    'snippet' => Str::limit(trim(strip_tags((string) $question->question_text)), 80),
+               ];
+          }
+
+          $query = ExamSession::with(['studentAnswer', 'user.student.school', 'user.student.grade'])
+               ->where('exam_id', $examId)
+               ->where('status', 'submited');
+
+          if ($schoolId !== null) {
+               $query->whereHas('user.student', function ($q) use ($schoolId) {
+                    $q->where('school_id', $schoolId);
+               });
+          }
+
+          $sessions = $query->orderBy('id')->get();
+
+          $items = [];
+          $changedCount = 0;
+          $unchangedCount = 0;
+          $pendingUpdates = [];
+
+          foreach ($sessions as $session) {
+               $student = $session->user?->student;
+               $studentAnswer = $session->studentAnswer;
+
+               $answers = [];
+               $essayAnswers = [];
+               if ($studentAnswer) {
+                    $answers = is_array($studentAnswer->answers)
+                         ? $studentAnswer->answers
+                         : (json_decode((string) $studentAnswer->answers, true) ?? []);
+                    $essayAnswers = is_array($studentAnswer->essay_answers)
+                         ? $studentAnswer->essay_answers
+                         : (json_decode((string) $studentAnswer->essay_answers, true) ?? []);
+               }
+
+               $scoreResult = $this->calculateScore($questions, $answers, $essayAnswers);
+
+               $oldScore = round((float) ($session->total_score ?? 0), 2);
+               $newScore = round((float) $scoreResult['total_score'], 2);
+               $diff = round($newScore - $oldScore, 2);
+               $isChanged = abs($diff) > 0.001;
+
+               if ($isChanged) {
+                    $changedCount++;
+                    $pendingUpdates[] = ['session' => $session, 'new_score' => $newScore];
+               } else {
+                    $unchangedCount++;
+               }
+
+               $questionDetails = [];
+               foreach ($scoreResult['detailed_results'] as $detail) {
+                    $qId = $detail['question_id'];
+                    $qType = (int) $detail['question_type'];
+                    $meta = $questionMeta[$qId] ?? ['no' => '-', 'snippet' => '-'];
+
+                    $studentAnsFormatted = $this->formatAnswerForAudit($detail['student_answer'], $qType, false);
+                    $correctAnsFormatted = $this->formatAnswerForAudit($detail['correct_answer'], $qType, true);
+
+                    $questionDetails[] = [
+                         'question_no' => $meta['no'],
+                         'question_id' => $qId,
+                         'question_snippet' => $meta['snippet'],
+                         'question_type' => $detail['question_type_label'],
+                         'student_answer' => $studentAnsFormatted,
+                         'correct_answer' => $correctAnsFormatted,
+                         'is_correct' => (bool) $detail['is_correct'],
+                         'is_answered' => (bool) $detail['is_answered'],
+                         'earned_points' => round((float) $detail['earned_points'], 2),
+                         'max_points' => round((float) $detail['points'], 2),
+                    ];
+               }
+
+               $items[] = [
+                    'session_id' => $session->id,
+                    'nis' => $student?->nis ?? '-',
+                    'student_name' => $student?->name ?? $session->user?->name ?? '-',
+                    'school_name' => $student?->school?->name ?? '-',
+                    'grade_name' => $student?->grade?->name ?? '-',
+                    'old_score' => $oldScore,
+                    'new_score' => $newScore,
+                    'diff' => $diff,
+                    'changed' => $isChanged,
+                    'max_score' => round((float) $scoreResult['max_score'], 2),
+                    'question_details' => $questionDetails,
+               ];
+          }
+
+          if (!$dryRun && !empty($pendingUpdates)) {
+               DB::transaction(function () use ($pendingUpdates) {
+                    foreach ($pendingUpdates as $update) {
+                         $update['session']->update(['total_score' => $update['new_score']]);
+                    }
+               });
+          }
+
+          return [
+               'exam_id' => $exam->id,
+               'exam_title' => $exam->title,
+               'dry_run' => $dryRun,
+               'total_sessions' => $sessions->count(),
+               'changed_count' => $changedCount,
+               'unchanged_count' => $unchangedCount,
+               'items' => $items,
+          ];
+     }
+
+     /**
+      * Format raw/normalized answer value into readable text for audit display.
+      */
+     private function formatAnswerForAudit($value, int $questionType, bool $isCorrectKey): string
+     {
+          if ($value === null || $value === '' || $value === []) {
+               return '-';
+          }
+
+          if ($questionType === 3) {
+               return Str::limit(trim(strip_tags((string) $value)), 80);
+          }
+
+          $normalized = $isCorrectKey
+               ? AnswerKeyHelper::normalizeAnswerKey($value, $questionType)
+               : AnswerKeyHelper::normalizeStudentAnswer($value);
+
+          if (is_array($normalized)) {
+               return empty($normalized) ? '-' : implode(', ', $normalized);
+          }
+
+          return ($normalized === null || $normalized === '') ? '-' : (string) $normalized;
      }
 }

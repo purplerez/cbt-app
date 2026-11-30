@@ -860,6 +860,11 @@
                                                         Export PDF
                                                     </button>
                                                 </form>
+                                                <button type="button" id="btnRecalculateScores"
+                                                    onclick="openRecalculateModal()"
+                                                    class="px-4 py-2 text-sm font-medium text-white transition bg-amber-600 rounded-md hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                                    Hitung Ulang Nilai
+                                                </button>
                                             </div>
                                         </div>
                                         <div class="p-4">
@@ -904,6 +909,76 @@
             </div>
         </div>
 
+        <!-- Modal Preview & Hasil Proses Hitung Ulang Nilai -->
+        <div id="recalculateScoresModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-gray-900 bg-opacity-50">
+            <div class="flex items-center justify-center min-h-screen p-4">
+                <div class="w-full max-w-6xl bg-white rounded-lg shadow-xl">
+                    <div class="flex items-center justify-between px-6 py-4 border-b">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-900">Hitung Ulang Nilai Siswa</h3>
+                            <p class="text-xs text-gray-500">Evaluasi ulang nilai dari jawaban tersimpan menggunakan kunci jawaban terbaru</p>
+                        </div>
+                        <button type="button" onclick="closeRecalculateModal()" class="text-gray-400 hover:text-gray-600">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="p-6 space-y-4">
+                        <div id="recalcSummaryBar" class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-lg bg-gray-50 border">
+                            <div id="recalcSummaryStats" class="text-sm text-gray-700">Memuat data...</div>
+                            <label class="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                                <input type="checkbox" id="recalcOnlyChangedToggle" onchange="renderRecalculateTable()" class="rounded border-gray-300 text-blue-600">
+                                <span>Hanya tampilkan yang berubah</span>
+                            </label>
+                        </div>
+
+                        <div id="recalcStatusBanner" class="hidden p-3 text-sm rounded-md"></div>
+
+                        <div class="overflow-x-auto border rounded-lg max-h-[55vh] overflow-y-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50 sticky top-0 z-10">
+                                    <tr>
+                                        <th class="px-4 py-3 text-xs font-medium text-left text-gray-500 uppercase">No</th>
+                                        <th class="px-4 py-3 text-xs font-medium text-left text-gray-500 uppercase">NIS / NISN</th>
+                                        <th class="px-4 py-3 text-xs font-medium text-left text-gray-500 uppercase">Nama Siswa</th>
+                                        <th class="px-4 py-3 text-xs font-medium text-left text-gray-500 uppercase">Sekolah</th>
+                                        <th class="px-4 py-3 text-xs font-medium text-right text-gray-500 uppercase">Skor Awal</th>
+                                        <th class="px-4 py-3 text-xs font-medium text-right text-gray-500 uppercase">Skor Baru</th>
+                                        <th class="px-4 py-3 text-xs font-medium text-right text-gray-500 uppercase">Selisih</th>
+                                        <th class="px-4 py-3 text-xs font-medium text-center text-gray-500 uppercase">Rincian Soal</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recalcResultsBody" class="bg-white divide-y divide-gray-200">
+                                    <tr>
+                                        <td colspan="8" class="px-4 py-6 text-sm text-center text-gray-500">Memuat preview...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-gray-50 border-t rounded-b-lg">
+                        <button type="button" id="btnDownloadRecalcCsv" onclick="downloadRecalculateCsv()"
+                            class="hidden px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-100">
+                            Download Audit CSV
+                        </button>
+                        <div class="flex items-center gap-3 ml-auto">
+                            <button type="button" onclick="closeRecalculateModal()"
+                                class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300">
+                                Tutup
+                            </button>
+                            <button type="button" id="btnApplyRecalc" onclick="runRecalculate(false)"
+                                class="hidden px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700">
+                                Terapkan Perubahan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         @push('styles')
             <style>
                 /* Minimal Force Submit Button Styles */
@@ -924,11 +999,250 @@
                 window.examSessionDetailUrl = "{{ route('super.exam-sessions.detail', ['examSession' => ':id']) }}";
                 window.forceSubmitBaseUrl   = "{{ url('/super/exam-sessions') }}";
                 window.resetLoginBaseUrl    = "{{ url('/super/exam-sessions') }}";
+                window.recalculateScoresUrl = "{{ route('super.exam.scores.recalculate', ['exam' => $exam->id]) }}";
                 @else
                 window.examSessionDetailUrl = "{{ route('admin.exam-sessions.detail', ['examSession' => ':id']) }}";
                 window.forceSubmitBaseUrl   = "{{ url('/admin/exam-sessions') }}";
                 window.resetLoginBaseUrl    = "{{ url('/admin/exam-sessions') }}";
+                window.recalculateScoresUrl = "{{ route('admin.exam.scores.recalculate', ['exam' => $exam->id]) }}";
                 @endif
+            </script>
+            <script>
+                let latestRecalcResult = null;
+
+                function openRecalculateModal() {
+                    const modal = document.getElementById('recalculateScoresModal');
+                    if (modal) {
+                        modal.classList.remove('hidden');
+                        runRecalculate(true);
+                    }
+                }
+
+                function closeRecalculateModal() {
+                    const modal = document.getElementById('recalculateScoresModal');
+                    if (modal) {
+                        modal.classList.add('hidden');
+                    }
+                }
+
+                function escapeHtml(str) {
+                    if (str === null || str === undefined) return '';
+                    return String(str)
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#039;');
+                }
+
+                async function runRecalculate(dryRun = true) {
+                    const body = document.getElementById('recalcResultsBody');
+                    const stats = document.getElementById('recalcSummaryStats');
+                    const banner = document.getElementById('recalcStatusBanner');
+                    const applyBtn = document.getElementById('btnApplyRecalc');
+                    const csvBtn = document.getElementById('btnDownloadRecalcCsv');
+
+                    if (!dryRun && !confirm('Terapkan perubahan nilai ke database untuk seluruh siswa yang berubah nilainya?')) {
+                        return;
+                    }
+
+                    if (body) {
+                        body.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-sm text-center text-gray-500">Sedang menghitung ulang nilai...</td></tr>';
+                    }
+                    if (applyBtn) applyBtn.disabled = true;
+
+                    const schoolId = document.getElementById('school_filter_nilai')?.value || null;
+                    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+
+                    try {
+                        const response = await fetch(window.recalculateScoresUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrfToken
+                            },
+                            body: JSON.stringify({
+                                school_id: schoolId ? parseInt(schoolId) : null,
+                                dry_run: dryRun
+                            })
+                        });
+
+                        const json = await response.json();
+                        if (!response.ok || !json.success) {
+                            throw new Error(json.message || 'Terjadi kesalahan saat menghitung ulang nilai.');
+                        }
+
+                        latestRecalcResult = json.data;
+                        const d = latestRecalcResult;
+
+                        if (stats) {
+                            stats.innerHTML = `
+                                <span class="font-semibold">${escapeHtml(d.exam_title)}</span> &bull;
+                                Total Sesi: <strong>${d.total_sessions}</strong> &bull;
+                                Berubah: <strong class="text-blue-600">${d.changed_count}</strong> &bull;
+                                Tetap: <strong>${d.unchanged_count}</strong>
+                            `;
+                        }
+
+                        if (banner) {
+                            banner.classList.remove('hidden', 'bg-amber-50', 'text-amber-800', 'border-amber-200', 'bg-green-50', 'text-green-800', 'border-green-200');
+                            banner.classList.add('border');
+                            if (d.dry_run) {
+                                banner.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
+                                banner.textContent = 'Mode Preview (Simulasi): Belum ada data yang diubah. Periksa daftar di bawah lalu klik "Terapkan Perubahan".';
+                            } else {
+                                banner.classList.add('bg-green-50', 'text-green-800', 'border-green-200');
+                                banner.textContent = `Berhasil Diterapkan: ${d.changed_count} nilai siswa telah diperbarui di database.`;
+                            }
+                        }
+
+                        if (csvBtn && d.items && d.items.length > 0) {
+                            csvBtn.classList.remove('hidden');
+                        }
+
+                        if (applyBtn) {
+                            if (d.dry_run && d.changed_count > 0) {
+                                applyBtn.classList.remove('hidden');
+                                applyBtn.disabled = false;
+                            } else {
+                                applyBtn.classList.add('hidden');
+                            }
+                        }
+
+                        renderRecalculateTable();
+
+                        if (!d.dry_run) {
+                            const gradeFilter = document.getElementById('grade_filter_nilai');
+                            if (gradeFilter) {
+                                gradeFilter.dispatchEvent(new Event('change'));
+                            }
+                        }
+                    } catch (err) {
+                        if (body) {
+                            body.innerHTML = `<tr><td colspan="8" class="px-4 py-6 text-sm text-center text-red-600">${escapeHtml(err.message)}</td></tr>`;
+                        }
+                    }
+                }
+
+                function renderRecalculateTable() {
+                    const body = document.getElementById('recalcResultsBody');
+                    if (!body || !latestRecalcResult) return;
+
+                    const onlyChanged = document.getElementById('recalcOnlyChangedToggle')?.checked;
+                    const items = (latestRecalcResult.items || []).filter(item => !onlyChanged || item.changed);
+
+                    if (items.length === 0) {
+                        body.innerHTML = '<tr><td colspan="8" class="px-4 py-6 text-sm text-center text-gray-500">Tidak ada data siswa yang sesuai filter.</td></tr>';
+                        return;
+                    }
+
+                    let html = '';
+                    items.forEach((item, idx) => {
+                        const diff = Number(item.diff || 0);
+                        const diffBadge = diff > 0
+                            ? `<span class="px-2 py-0.5 text-xs font-semibold text-green-800 bg-green-100 rounded">+${diff.toFixed(2)}</span>`
+                            : (diff < 0
+                                ? `<span class="px-2 py-0.5 text-xs font-semibold text-red-800 bg-red-100 rounded">${diff.toFixed(2)}</span>`
+                                : `<span class="px-2 py-0.5 text-xs text-gray-600 bg-gray-100 rounded">0.00</span>`);
+
+                        const rowHighlight = item.changed ? 'bg-blue-50/40' : '';
+                        const schoolDisplay = item.grade_name && item.grade_name !== '-'
+                            ? `${escapeHtml(item.school_name)} <span class="text-xs text-gray-500">(${escapeHtml(item.grade_name)})</span>`
+                            : escapeHtml(item.school_name);
+
+                        let qRows = '';
+                        (item.question_details || []).forEach(q => {
+                            const statusBadge = q.is_correct
+                                ? '<span class="px-1.5 py-0.5 text-xs text-green-700 bg-green-100 rounded">Benar</span>'
+                                : (q.earned_points > 0
+                                    ? '<span class="px-1.5 py-0.5 text-xs text-amber-700 bg-amber-100 rounded">Sebagian</span>'
+                                    : '<span class="px-1.5 py-0.5 text-xs text-red-700 bg-red-100 rounded">Salah</span>');
+                            qRows += `
+                                <tr class="border-b last:border-b-0">
+                                    <td class="px-3 py-1.5 text-xs font-medium text-gray-700">#${q.question_no}</td>
+                                    <td class="px-3 py-1.5 text-xs text-gray-600">${escapeHtml(q.question_snippet)}</td>
+                                    <td class="px-3 py-1.5 text-xs font-semibold text-gray-800">${escapeHtml(q.student_answer)}</td>
+                                    <td class="px-3 py-1.5 text-xs font-semibold text-blue-700">${escapeHtml(q.correct_answer)}</td>
+                                    <td class="px-3 py-1.5 text-xs text-right">${Number(q.earned_points).toFixed(2)} / ${Number(q.max_points).toFixed(2)}</td>
+                                    <td class="px-3 py-1.5 text-xs text-center">${statusBadge}</td>
+                                </tr>
+                            `;
+                        });
+
+                        html += `
+                            <tr class="${rowHighlight}">
+                                <td class="px-4 py-2.5 text-sm text-gray-500">${idx + 1}</td>
+                                <td class="px-4 py-2.5 text-sm font-mono text-gray-700">${escapeHtml(item.nis)}</td>
+                                <td class="px-4 py-2.5 text-sm font-medium text-gray-900">${escapeHtml(item.student_name)}</td>
+                                <td class="px-4 py-2.5 text-sm text-gray-700">${schoolDisplay}</td>
+                                <td class="px-4 py-2.5 text-sm text-right text-gray-700">${Number(item.old_score).toFixed(2)}</td>
+                                <td class="px-4 py-2.5 text-sm text-right font-semibold text-gray-900">${Number(item.new_score).toFixed(2)}</td>
+                                <td class="px-4 py-2.5 text-sm text-right">${diffBadge}</td>
+                                <td class="px-4 py-2.5 text-sm text-center">
+                                    <button type="button" onclick="toggleRecalcQuestionDetail(${item.session_id})"
+                                        class="px-2.5 py-1 text-xs font-medium text-blue-700 bg-blue-100 rounded hover:bg-blue-200">
+                                        Lihat Soal
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr id="recalc-detail-${item.session_id}" class="hidden bg-gray-50">
+                                <td colspan="8" class="px-4 py-3">
+                                    <div class="overflow-x-auto bg-white border rounded">
+                                        <table class="min-w-full divide-y divide-gray-200">
+                                            <thead class="bg-gray-100">
+                                                <tr>
+                                                    <th class="px-3 py-1.5 text-xs font-medium text-left text-gray-600">No Soal</th>
+                                                    <th class="px-3 py-1.5 text-xs font-medium text-left text-gray-600">Cuplikan Soal</th>
+                                                    <th class="px-3 py-1.5 text-xs font-medium text-left text-gray-600">Jawaban Siswa</th>
+                                                    <th class="px-3 py-1.5 text-xs font-medium text-left text-gray-600">Kunci Terbaru</th>
+                                                    <th class="px-3 py-1.5 text-xs font-medium text-right text-gray-600">Poin</th>
+                                                    <th class="px-3 py-1.5 text-xs font-medium text-center text-gray-600">Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>${qRows}</tbody>
+                                        </table>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    });
+
+                    body.innerHTML = html;
+                }
+
+                function toggleRecalcQuestionDetail(sessionId) {
+                    const row = document.getElementById('recalc-detail-' + sessionId);
+                    if (row) {
+                        row.classList.toggle('hidden');
+                    }
+                }
+
+                function downloadRecalculateCsv() {
+                    if (!latestRecalcResult || !latestRecalcResult.items) return;
+                    const headers = ['NIS/NISN', 'Nama Siswa', 'Sekolah', 'Kelas', 'Skor Awal', 'Skor Baru', 'Selisih', 'Status'];
+                    const csvEscape = val => '"' + String(val ?? '').replace(/"/g, '""') + '"';
+
+                    const lines = [headers.map(csvEscape).join(',')];
+                    latestRecalcResult.items.forEach(item => {
+                        lines.push([
+                            item.nis,
+                            item.student_name,
+                            item.school_name,
+                            item.grade_name,
+                            Number(item.old_score).toFixed(2),
+                            Number(item.new_score).toFixed(2),
+                            Number(item.diff).toFixed(2),
+                            item.changed ? 'Berubah' : 'Tetap'
+                        ].map(csvEscape).join(','));
+                    });
+
+                    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    link.download = `audit-hitung-ulang-ujian-${latestRecalcResult.exam_id}.csv`;
+                    link.click();
+                }
             </script>
             <!-- Participant Logs Management -->
             <script src="{{ asset('js/participant-logs.js') }}"></script>
