@@ -7,16 +7,39 @@ use App\Models\StudentAnswer;
 use App\Models\Question;
 use App\Models\Student;
 use App\Helpers\AnswerKeyHelper;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class ExamSessionDetailController extends Controller
 {
     public function show(ExamSession $examSession)
     {
+        return view('admin.exam-session-detail', $this->buildSessionDetailData($examSession));
+    }
+
+    public function exportPDF(ExamSession $examSession)
+    {
+        $data = $this->buildSessionDetailData($examSession);
+        $studentName = Str::slug($examSession->student?->name ?? $examSession->user?->name ?? 'siswa');
+        $examTitle = Str::slug($examSession->exam?->title ?? 'ujian');
+
+        $pdf = Pdf::loadView('exports.exam-session-detail', $data)
+            ->setPaper('a4', 'portrait');
+
+        return $pdf->download("detail-ujian-{$studentName}-{$examTitle}.pdf");
+    }
+
+    private function buildSessionDetailData(ExamSession $examSession): array
+    {
         // Load the session with related models
-        $examSession->load(['student', 'exam', 'studentAnswer']);
+        $examSession->load(['student.grade', 'exam', 'studentAnswer']);
 
         $answers = [];
+        $totalScore = 0.0;
+        $totalPoints = 0.0;
+        $percentage = 0.0;
+
         if ($examSession->studentAnswer) {
             // Get answers from JSON
             $mcAnswers = (array)($examSession->studentAnswer->answers ?? new \stdClass());
@@ -56,13 +79,11 @@ class ExamSessionDetailController extends Controller
                 $isCorrect = null;
                 $pointsPossible = is_numeric($question->points) ? (float)$question->points : 0.0;
                 $pointsAwarded = 0.0;
-                $totalPoints = 0.0;
 
                 // Scoring rules using AnswerKeyHelper for consistency
                 // - Types 0 (MC single), 2 (True/False), 3 (Essay): full points if answer equals key
                 // - Type 1 (MC complex): points are split by number of correct answers in key
                 $qtype = (int)$question->question_type_id;
-                // dd($answer, $choices);
                 if ($qtype === 1) {
                     // Complex Multiple Choice: calculate partial score
                     if ($answer !== null && $answer !== '') {
@@ -90,7 +111,7 @@ class ExamSessionDetailController extends Controller
                     }
                 }
 
-                //addition to status of complex multiple choice
+                // addition to status of complex multiple choice
                 $displayCorrectAnswer = $question->answer_key;
                 if ($qtype !== 3) { // Not essay
                     $normalized = AnswerKeyHelper::normalizeAnswerKey($question->answer_key, $qtype);
@@ -101,17 +122,16 @@ class ExamSessionDetailController extends Controller
                     }
                 }
 
-
-
                 // Add to answers array
                 $answers[] = [
                     'question_id' => $questionId,
                     'question_text' => $question->question_text,
+                    'question_image' => $question->question_image,
                     'question_type' => (int)$question->question_type_id,
                     'question_type_name' => $question->questionType->name ?? ($question->getQuestionTypeLabelAttribute() ?? 'Unknown'),
                     'choices' => $choices,
                     'answer' => $answer,
-                    'correct_answer' => $displayCorrectAnswer, // $question->answer_key,
+                    'correct_answer' => $displayCorrectAnswer,
                     'answered_at' => $examSession->studentAnswer->last_answered_at ?? null,
                     'is_correct' => $isCorrect,
                     'points_awarded' => $pointsAwarded,
@@ -123,17 +143,13 @@ class ExamSessionDetailController extends Controller
             $percentage = ($totalScore > 0) ? ($totalPoints / $totalScore) * 100 : 0;
         }
 
-        // dd($answers, $totalPoints, $totalScore );
-
-        return view('admin.exam-session-detail', [
+        return [
             'session' => $examSession,
             'answers' => $answers,
             'points_total' => $totalScore,
             'points_awarded' => $totalPoints,
             'percentage' => $percentage,
-            // 'questions' =>
-
-        ]);
+        ];
     }
 
     public function resetLogin(Request $request, $studentNis)

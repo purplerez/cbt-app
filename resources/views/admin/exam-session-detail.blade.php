@@ -1,8 +1,24 @@
 <x-app-layout>
+    @php
+        $exportPdfRouteName = auth()->user()->hasRole('super')
+            ? 'super.exam-sessions.export-pdf'
+            : (auth()->user()->hasRole('kepala')
+                ? 'kepala.exam-sessions.export-pdf'
+                : (auth()->user()->hasRole('guru')
+                    ? 'guru.exam-sessions.export-pdf'
+                    : 'admin.exam-sessions.export-pdf'));
+    @endphp
     <x-slot name="header">
-        <h2 class="text-xl font-semibold leading-tight text-gray-800">
-            Detail Ujian Siswa
-        </h2>
+        <div class="flex items-center justify-between">
+            <h2 class="text-xl font-semibold leading-tight text-gray-800">
+                Detail Ujian Siswa
+            </h2>
+            <a href="{{ route($exportPdfRouteName, $session->id) }}"
+                style="background-color: #16a34a; color: #ffffff;"
+                class="inline-flex items-center px-4 py-2 text-xs font-semibold tracking-widest text-white uppercase bg-green-600 border border-transparent rounded-md hover:bg-green-700">
+                Export PDF
+            </a>
+        </div>
     </x-slot>
 
     <div class="py-12">
@@ -15,9 +31,9 @@
                         <div class="grid grid-cols-2 gap-2">
 
                              <div class="p-2 border border-gray-300">
-                                <p><span class="font-medium">Nama:</span> {{ $session->student->name }}</p>
-                                <p><span class="font-medium">NIS:</span> {{ $session->student->nis }}</p>
-                                <p><span class="font-medium">Kelas:</span> {{ $session->student->grade->name }}</p>
+                                <p><span class="font-medium">Nama:</span> {{ $session->student?->name ?? ($session->user?->name ?? '-') }}</p>
+                                <p><span class="font-medium">NIS:</span> {{ $session->student?->nis ?? '-' }}</p>
+                                <p><span class="font-medium">Kelas:</span> {{ $session->student?->grade?->name ?? '-' }}</p>
                             </div>
                             {{-- boderder all around solid 2px --}}
                             <div class="p-2 border border-gray-300">
@@ -163,10 +179,15 @@
                         </div>
                     </div>
 
-                    <!-- Back Button -->
-                    <div class="mt-6">
+                    <!-- Back & Export Buttons -->
+                    <div class="flex items-center gap-3 mt-6">
                         <a href="javascript:history.back()" class="inline-flex items-center px-4 py-2 text-xs font-semibold tracking-widest text-white uppercase bg-gray-800 border border-transparent rounded-md hover:bg-gray-700">
                             Kembali
+                        </a>
+                        <a href="{{ route($exportPdfRouteName, $session->id) }}"
+                            style="background-color: #16a34a; color: #ffffff;"
+                            class="inline-flex items-center px-4 py-2 text-xs font-semibold tracking-widest text-white uppercase bg-green-600 border border-transparent rounded-md hover:bg-green-700">
+                            Export PDF
                         </a>
                     </div>
                 </div>

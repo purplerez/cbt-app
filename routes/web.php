@@ -236,6 +236,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     // Route for exam session details
     Route::get('/exam-sessions/{examSession}/detail', [ExamSessionDetailController::class, 'show'])->name('exam-sessions.detail');
+    Route::get('/exam-sessions/{examSession}/export-pdf', [ExamSessionDetailController::class, 'exportPDF'])->name('exam-sessions.export-pdf');
     Route::post('/exam-sessions/{studentNis}/reset', [ExamSessionDetailController::class, 'resetLogin'])->name('exam-sessions.reset-login');
     Route::delete('/exam-sessions/{examSession}', [ExamSessionDetailController::class, 'destroy'])->name('exam-sessions.destroy');
 
@@ -361,6 +362,7 @@ Route::middleware(['auth', 'role:kepala', 'ensure.kepala.session'])->prefix('kep
     //Route exam details per siswa
     // Route for exam session details
     Route::get('/exam-sessions/{examSession}/detail', [ExamSessionDetailController::class, 'show'])->name('exam-sessions.detail');
+    Route::get('/exam-sessions/{examSession}/export-pdf', [ExamSessionDetailController::class, 'exportPDF'])->name('exam-sessions.export-pdf');
 
     // Route for user login reset
     Route::post('/exam-sessions/{studentNis}/reset', [ExamSessionDetailController::class, 'resetLogin'])->name('exam-sessions.reset-login');
@@ -448,6 +450,7 @@ Route::middleware(['auth', 'role:guru'])->prefix('guru')->name('guru.')->group(f
 
     // Route for exam session details
     Route::get('/exam-sessions/{examSession}/detail', [ExamSessionDetailController::class, 'show'])->name('exam-sessions.detail');
+    Route::get('/exam-sessions/{examSession}/export-pdf', [ExamSessionDetailController::class, 'exportPDF'])->name('exam-sessions.export-pdf');
 
     // Route for user login reset
     Route::post('/exam-sessions/{studentNis}/reset', [ExamSessionDetailController::class, 'resetLogin'])->name('exam-sessions.reset-login');
@@ -580,6 +583,7 @@ Route::middleware(['auth', 'role:super'])->prefix('super')->name('super.')->grou
 
     // Route for exam session details
     Route::get('/exam-sessions/{examSession}/detail', [ExamSessionDetailController::class, 'show'])->name('exam-sessions.detail');
+    Route::get('/exam-sessions/{examSession}/export-pdf', [ExamSessionDetailController::class, 'exportPDF'])->name('exam-sessions.export-pdf');
     Route::post('/exam-sessions/{studentNis}/reset', [ExamSessionDetailController::class, 'resetLogin'])->name('exam-sessions.reset-login');
     Route::delete('/exam-sessions/{examSession}', [ExamSessionDetailController::class, 'destroy'])->name('exam-sessions.destroy');
 
