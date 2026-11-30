@@ -63,12 +63,14 @@
 
                                                     <th class="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Total Skor</th>
                                                     <th class="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Persentase</th>
-                                                    <th class="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Aksi</th>
+                                                    @hasanyrole('admin|super')
+                                                        <th class="px-6 py-3 text-xs font-medium tracking-wider text-left text-gray-500 uppercase">Aksi</th>
+                                                    @endhasanyrole
                                                 </tr>
                                             </thead>
                                             <tbody id="scoresBody" class="bg-white divide-y divide-gray-200">
                                                 <tr>
-                                                    <td colspan="7" class="px-6 py-4 text-center text-gray-500">Pilih mata pelajaran di sebelah kiri untuk menampilkan daftar nilai.</td>
+                                                    <td colspan="{{ auth()->user()->hasAnyRole(['admin', 'super']) ? 6 : 5 }}" class="px-6 py-4 text-center text-gray-500">Pilih mata pelajaran di sebelah kiri untuk menampilkan daftar nilai.</td>
                                                 </tr>
                                             </tbody>
                                             <!-- untuk detail button: -->
@@ -91,6 +93,8 @@
 let currentExamId = null;
 let currentSessions = [];
 const schoolId = '{{ session("school_id") }}'; // Get school_id from PHP session
+const canViewDetail = @json(auth()->user()->hasAnyRole(['admin', 'super']));
+const scoreTableColspan = canViewDetail ? 6 : 5;
 
 document.addEventListener('DOMContentLoaded', function() {
     // Add grade filter change handler
@@ -145,43 +149,45 @@ document.addEventListener('DOMContentLoaded', function() {
         const url = `/kepala/exams/${examId}/scores${gradeId ? `?grade_id=${gradeId}` : ''}`;
         const scoresBody = document.getElementById('scoresBody');
         if (!scoresBody) return;
-        scoresBody.innerHTML = `<tr><td colspan="8" class="px-6 py-4 text-center text-gray-500">Memuat...</td></tr>`;
+        scoresBody.innerHTML = `<tr><td colspan="${scoreTableColspan}" class="px-6 py-4 text-center text-gray-500">Memuat...</td></tr>`;
 
         fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(resp => resp.json())
             .then(data => {
                 if (data.error) {
-                    scoresBody.innerHTML = `<tr><td colspan="7" class="px-6 py-4 text-center text-red-500">${data.error}</td></tr>`;
+                    scoresBody.innerHTML = `<tr><td colspan="${scoreTableColspan}" class="px-6 py-4 text-center text-red-500">${data.error}</td></tr>`;
                     return;
                 }
                 const sessions = data.sessions || [];
                 currentSessions = sessions; // Store for export
                 if (!Array.isArray(sessions) || sessions.length === 0) {
-                    scoresBody.innerHTML = `<tr><td colspan="7" class="px-6 py-4 text-center text-gray-500">Belum ada sesi untuk mata pelajaran ini.</td></tr>`;
+                    scoresBody.innerHTML = `<tr><td colspan="${scoreTableColspan}" class="px-6 py-4 text-center text-gray-500">Belum ada sesi untuk mata pelajaran ini.</td></tr>`;
                     return;
                 }
                 scoresBody.innerHTML = '';
                 sessions.forEach((s, idx) => {
                     const tr = document.createElement('tr');
+                    const detailCell = canViewDetail ? `
+                        <td class="px-6 py-4 text-sm font-medium whitespace-nowrap">
+                            <button onclick="showDetail('${s.id}')" class="px-3 py-1 text-sm text-white bg-blue-600 rounded hover:bg-blue-700">
+                                Detail
+                            </button>
+                        </td>
+                    ` : '';
                     tr.innerHTML = `
                         <td class="px-6 py-4 text-sm text-gray-500 whitespace-nowrap">${idx+1}</td>
                         <td class="px-6 py-4 text-sm text-gray-500 whitespace-nowrap">${s.nis ?? '-'}</td>
                         <td class="px-6 py-4 text-sm text-gray-900 whitespace-nowrap">${s.student_name ?? '-'}</td>
                         <td class="px-6 py-4 text-sm text-center text-gray-900 whitespace-nowrap">${s.total_score ?? '-'}/${s.total_possible ?? '-'}</td>
                         <td class="px-6 py-4 text-sm text-right text-gray-900 whitespace-nowrap">${s.percentage ?? '-'}%</td>
-                        <td class="px-6 py-4 text-sm font-medium whitespace-nowrap">
-                            <button onclick="showDetail('${s.id}')" class="px-3 py-1 text-sm text-white bg-blue-600 rounded hover:bg-blue-700">
-                                Detail
-                            </button>
-
-                        </td>
+                        ${detailCell}
                     `;
                     scoresBody.appendChild(tr);
                 });
             })
             .catch(err => {
                 console.error(err);
-                scoresBody.innerHTML = `<tr><td colspan="7" class="px-6 py-4 text-center text-red-500">Terjadi kesalahan saat memuat data.</td></tr>`;
+                scoresBody.innerHTML = `<tr><td colspan="${scoreTableColspan}" class="px-6 py-4 text-center text-red-500">Terjadi kesalahan saat memuat data.</td></tr>`;
             });
     }
 
