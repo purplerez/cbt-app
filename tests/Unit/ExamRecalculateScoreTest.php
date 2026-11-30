@@ -171,4 +171,36 @@ class ExamRecalculateScoreTest extends TestCase
         $this->assertEquals(20.00, (float) $fixture['submittedSession']->fresh()->total_score);
         $this->assertEquals(0.00, (float) $fixture['progressSession']->fresh()->total_score);
     }
+
+    /** @test */
+    public function numeric_student_answer_matches_one_based_choices_correctly()
+    {
+        $fixture = $this->createExamFixture();
+        $q1 = $fixture['q1'];
+        $q1->update([
+            'choices' => json_encode(['1' => 'Opsi A', '2' => 'Opsi B', '3' => 'Opsi C']),
+            'answer_key' => 'B',
+        ]);
+
+        // Student answered "2" (which is option 2 = B in 1-based choices)
+        $fixture['submittedSession']->studentAnswer->update([
+            'answers' => [
+                (string) $q1->id => '2',
+                (string) $fixture['q2']->id => '3', // 3 = C in 1-based? q2 is 0-based so keep 'C'
+            ],
+        ]);
+        $fixture['submittedSession']->studentAnswer->update([
+            'answers' => [
+                (string) $q1->id => '2',
+                (string) $fixture['q2']->id => 'C',
+            ],
+        ]);
+
+        $service = app(ExamScoringService::class);
+        $result = $service->recalculateExamScores($fixture['exam']->id, null, false);
+
+        $this->assertEquals(20.00, (float) $fixture['submittedSession']->fresh()->total_score);
+        $this->assertTrue($result['items'][0]['question_details'][0]['is_correct']);
+        $this->assertEquals('B', $result['items'][0]['question_details'][0]['student_answer']);
+    }
 }

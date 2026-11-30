@@ -84,13 +84,15 @@ class ExamSessionDetailController extends Controller
                 // - Types 0 (MC single), 2 (True/False), 3 (Essay): full points if answer equals key
                 // - Type 1 (MC complex): points are split by number of correct answers in key
                 $qtype = (int)$question->question_type_id;
+                $isOneBasedChoices = !empty($choices) && ((string) array_key_first($choices) === '1');
                 if ($qtype === 1) {
                     // Complex Multiple Choice: calculate partial score
                     if ($answer !== null && $answer !== '') {
                         $scoreResult = AnswerKeyHelper::calculatePartialScore(
                             $answer,
                             $question->answer_key,
-                            $pointsPossible
+                            $pointsPossible,
+                            $isOneBasedChoices
                         );
 
                         $pointsAwarded = $scoreResult['points'];
@@ -106,7 +108,7 @@ class ExamSessionDetailController extends Controller
                         $pointsAwarded = 0.0;
                     } else {
                         // Use AnswerKeyHelper to normalize and compare answers
-                        $isCorrect = AnswerKeyHelper::compareAnswers($answer, $question->answer_key);
+                        $isCorrect = AnswerKeyHelper::compareAnswers($answer, $question->answer_key, $isOneBasedChoices);
                         $pointsAwarded = $isCorrect ? $pointsPossible : 0.0;
                     }
                 }

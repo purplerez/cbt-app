@@ -146,9 +146,10 @@ class AnswerKeyHelper
       * Normalize student answer to letter format
       *
       * @param mixed $studentAnswer
+      * @param bool $oneBased When true, numeric answers 1..N map to A..Z (1=A, 2=B, ...)
       * @return string|array|null
       */
-     public static function normalizeStudentAnswer($studentAnswer)
+     public static function normalizeStudentAnswer($studentAnswer, bool $oneBased = false)
      {
           // Handle null or empty
           if ($studentAnswer === null || $studentAnswer === '') {
@@ -173,7 +174,8 @@ class AnswerKeyHelper
                $normalized = [];
                foreach ($studentAnswer as $answer) {
                     if (is_numeric($answer)) {
-                         $normalized[] = self::indexToLetter((int)$answer);
+                         $idx = $oneBased ? max(0, (int)$answer - 1) : (int)$answer;
+                         $normalized[] = self::indexToLetter($idx);
                     } else {
                          $normalized[] = strtoupper(trim($answer));
                     }
@@ -185,7 +187,8 @@ class AnswerKeyHelper
 
           // Handle single value
           if (is_numeric($studentAnswer)) {
-               return self::indexToLetter((int)$studentAnswer);
+               $idx = $oneBased ? max(0, (int)$studentAnswer - 1) : (int)$studentAnswer;
+               return self::indexToLetter($idx);
           }
 
           // Already a letter, just normalize
@@ -198,11 +201,12 @@ class AnswerKeyHelper
       *
       * @param mixed $studentAnswer
       * @param mixed $correctAnswer
+      * @param bool $oneBased
       * @return bool
       */
-     public static function compareAnswers($studentAnswer, $correctAnswer)
+     public static function compareAnswers($studentAnswer, $correctAnswer, bool $oneBased = false)
      {
-          $normalizedStudent = self::normalizeStudentAnswer($studentAnswer);
+          $normalizedStudent = self::normalizeStudentAnswer($studentAnswer, $oneBased);
           $normalizedCorrect = self::normalizeAnswerKey($correctAnswer);
 
           // Handle null student answer
@@ -231,11 +235,12 @@ class AnswerKeyHelper
       * @param mixed $studentAnswer
       * @param mixed $correctAnswer
       * @param float $totalPoints
+      * @param bool $oneBased
       * @return array ['points' => float, 'is_correct' => bool, 'matched' => int, 'total' => int]
       */
-     public static function calculatePartialScore($studentAnswer, $correctAnswer, $totalPoints)
+     public static function calculatePartialScore($studentAnswer, $correctAnswer, $totalPoints, bool $oneBased = false)
      {
-          $normalizedStudent = self::normalizeStudentAnswer($studentAnswer);
+          $normalizedStudent = self::normalizeStudentAnswer($studentAnswer, $oneBased);
           $normalizedCorrect = self::normalizeAnswerKey($correctAnswer);
 
           // Convert to arrays if not already

@@ -100,6 +100,14 @@ class ExamScoringService
           $earnedPoints = 0;
           $studentAnswer = null;
 
+          $isOneBasedChoices = false;
+          if ($question->choices) {
+               $decodedChoices = json_decode($question->choices, true);
+               if (is_array($decodedChoices) && !empty($decodedChoices)) {
+                    $isOneBasedChoices = ((string) array_key_first($decodedChoices) === '1');
+               }
+          }
+
           switch ($questionType) {
                case 0: // Multiple Choice (Single Answer)
                case 2: // True/False
@@ -108,7 +116,7 @@ class ExamScoringService
                          $studentAnswer = $answers[$questionId];
 
                          // Normalize both answers to letter format and compare
-                         $isCorrect = AnswerKeyHelper::compareAnswers($studentAnswer, $question->answer_key);
+                         $isCorrect = AnswerKeyHelper::compareAnswers($studentAnswer, $question->answer_key, $isOneBasedChoices);
 
                          if ($isCorrect) {
                               $earnedPoints = $points;
@@ -125,7 +133,8 @@ class ExamScoringService
                          $scoreResult = AnswerKeyHelper::calculatePartialScore(
                               $studentAnswer,
                               $question->answer_key,
-                              $points
+                              $points,
+                              $isOneBasedChoices
                          );
 
                          $earnedPoints = $scoreResult['points'];
@@ -455,9 +464,12 @@ class ExamScoringService
                     $qId = $detail['question_id'];
                     $qType = (int) $detail['question_type'];
                     $meta = $questionMeta[$qId] ?? ['no' => '-', 'snippet' => '-'];
+                    $qModel = $questions->firstWhere('id', $qId);
+                    $qChoices = $qModel && $qModel->choices ? json_decode($qModel->choices, true) : [];
+                    $isOneBased = is_array($qChoices) && !empty($qChoices) && ((string) array_key_first($qChoices) === '1');
 
-                    $studentAnsFormatted = $this->formatAnswerForAudit($detail['student_answer'], $qType, false);
-                    $correctAnsFormatted = $this->formatAnswerForAudit($detail['correct_answer'], $qType, true);
+                    $studentAnsFormatted = $this->formatAnswerForAudit($detail['student_answer'], $qType, false, $isOneBased);
+                    $correctAnsFormatted = $this->formatAnswerForAudit($detail['correct_answer'], $qType, true, false);
 
                     $questionDetails[] = [
                          'question_no' => $meta['no'],
@@ -510,7 +522,7 @@ class ExamScoringService
      /**
       * Format raw/normalized answer value into readable text for audit display.
       */
-     private function formatAnswerForAudit($value, int $questionType, bool $isCorrectKey): string
+     private function formatAnswerForAudit($value, int $questionType, bool $isCorrectKey, bool $oneBased = false): string
      {
           if ($value === null || $value === '' || $value === []) {
                return '-';
@@ -522,7 +534,7 @@ class ExamScoringService
 
           $normalized = $isCorrectKey
                ? AnswerKeyHelper::normalizeAnswerKey($value, $questionType)
-               : AnswerKeyHelper::normalizeStudentAnswer($value);
+               : AnswerKeyHelper::normalizeStudentAnswer($value, $oneBased);
 
           if (is_array($normalized)) {
                return empty($normalized) ? '-' : implode(', ', $normalized);

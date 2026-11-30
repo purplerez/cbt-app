@@ -58,38 +58,18 @@ class UploadQuestionController extends Controller
                 // Map question type: default to PG (0)
                 $questionTypeId = '0'; // PG by default (ENUM needs string)
 
-                // Create choices array and choices_images array in parallel
+                // Create choices array and choices_images array in parallel (1-based keys)
                 $choices = [];
                 $choicesImages = [];
+                $choiceIdx = 1;
 
-                // Option A
-                if (!empty($questionData['option_a'])) {
-                    $choices[] = $questionData['option_a'];
-                    $choicesImages[] = $questionData['option_a_image'] ?? null;
-                }
-
-                // Option B
-                if (!empty($questionData['option_b'])) {
-                    $choices[] = $questionData['option_b'];
-                    $choicesImages[] = $questionData['option_b_image'] ?? null;
-                }
-
-                // Option C
-                if (!empty($questionData['option_c'])) {
-                    $choices[] = $questionData['option_c'];
-                    $choicesImages[] = $questionData['option_c_image'] ?? null;
-                }
-
-                // Option D
-                if (!empty($questionData['option_d'])) {
-                    $choices[] = $questionData['option_d'];
-                    $choicesImages[] = $questionData['option_d_image'] ?? null;
-                }
-
-                // Option E
-                if (!empty($questionData['option_e'])) {
-                    $choices[] = $questionData['option_e'];
-                    $choicesImages[] = $questionData['option_e_image'] ?? null;
+                foreach (['a', 'b', 'c', 'd', 'e'] as $opt) {
+                    $optKey = 'option_' . $opt;
+                    if (!empty($questionData[$optKey])) {
+                        $choices[(string)$choiceIdx] = $questionData[$optKey];
+                        $choicesImages[(string)$choiceIdx] = $questionData[$optKey . '_image'] ?? null;
+                        $choiceIdx++;
+                    }
                 }
 
                 // Create answer key array first (needed for type detection)

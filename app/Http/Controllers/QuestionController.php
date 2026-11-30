@@ -121,10 +121,10 @@ class QuestionController extends Controller
 
                 $validated = $request->validate($rules, $messages);
 
-                // Standardize choices to 0-based indexing for database consistency
+                // Standardize choices to 1-based indexing for database consistency (1=A, 2=B, ...)
                 $choicesRaw = $validated['choices'];
                 $choicesStandardized = [];
-                $i = 0;
+                $i = 1;
                 foreach ($choicesRaw as $oldKey => $c) {
                     $choicesStandardized[(string)$i] = $c;
                     $i++;
@@ -279,27 +279,24 @@ class QuestionController extends Controller
 
             // Ensure existing choices are decoded into an array
             $existingChoicesRaw = $question->choices ? json_decode($question->choices, true) : [];
-            // Re-index existing choices to 0-based to match the new standard
+            // Re-index existing choices to 1-based to match the unified standard (1=A, 2=B, ...)
             $existingChoices = [];
-            $i = 0;
+            $i = 1;
             foreach ($existingChoicesRaw as $c) {
                 $existingChoices[$i++] = $c;
             }
 
-            // Normalize choices from request to be 0-indexed numeric keys
+            // Normalize choices from request to be 1-indexed numeric keys
             $normalizedChoices = [];
             $keyMapping = [];
-            $index = 0;
+            $index = 1;
 
             foreach ($choices as $oldKey => $choiceText) {
-                // Determine the numeric key (0-based)
+                // Determine the numeric key (1-based)
                 if (preg_match('/^[A-Z]$/i', (string)$oldKey)) {
-                    // If key is a letter (A, B, etc)
-                    $numericKey = ord(strtoupper($oldKey)) - ord('A');
+                    // If key is a letter (A->1, B->2, etc)
+                    $numericKey = ord(strtoupper($oldKey)) - ord('A') + 1;
                 } else {
-                    // If key is numeric or something else, we use the sequence index
-                    // this ensures that Choice 1 (index 0 in PHP array if numerically indexed)
-                    // becomes index 0 in the database.
                     $numericKey = $index;
                 }
 
