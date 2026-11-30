@@ -131,12 +131,9 @@ class QuestionController extends Controller
                 }
                 $validated['choices'] = json_encode($choicesStandardized);
 
-                // Keep answer_key as 1-based from frontend - model mutator will handle conversion
-                // The radio button values from frontend are 1-based (1=A, 2=B, 3=C, 4=D)
-                // AnswerKeyHelper::indexToLetter() expects 1-based indices
-                $answerKeyArray = $validated['answer_key'];
-                sort($answerKeyArray, SORT_NUMERIC);
-                $validated['answer_key'] = json_encode($answerKeyArray);
+                // Convert 1-based answer_key indices from frontend (1=A, 2=B, ...) to 0-based (0=A, 1=B, ...)
+                // expected by Question::setAnswerKeyAttribute() / AnswerKeyHelper::indexToLetter()
+                $validated['answer_key'] = $this->encodeZeroBasedAnswerKey($validated['answer_key']);
             } else {
                 $validated = $request->validate([
                     'question_text' => 'required|string',
@@ -252,6 +249,17 @@ class QuestionController extends Controller
         return json_last_error() === JSON_ERROR_NONE;
     }
 
+    /**
+     * Convert 1-based answer key indices from frontend/parser (1=A, 2=B, ...)
+     * into 0-based indices expected by Question::setAnswerKeyAttribute().
+     */
+    private function encodeZeroBasedAnswerKey(array $answerKey): string
+    {
+        $zeroBased = array_map(fn($val) => max(0, (int)$val - 1), $answerKey);
+        sort($zeroBased, SORT_NUMERIC);
+        return json_encode($zeroBased);
+    }
+
     public function update(Request $request, $exam)
     {
         // dd($request->all());
@@ -351,10 +359,9 @@ class QuestionController extends Controller
                 ]);
                 $validated['choices'] = json_encode($validated['choices']);
 
-                // Sort answer_key numerically to maintain consistent order regardless of checkbox click order
-                $answerKeyArray = $validated['answer_key'];
-                sort($answerKeyArray, SORT_NUMERIC);
-                $validated['answer_key'] = json_encode($answerKeyArray);
+                // Convert 1-based answer_key indices from frontend (1=A, 2=B, ...) to 0-based (0=A, 1=B, ...)
+                // expected by Question::setAnswerKeyAttribute() / AnswerKeyHelper::indexToLetter()
+                $validated['answer_key'] = $this->encodeZeroBasedAnswerKey($validated['answer_key']);
             } else {
                 $validated = $request->validate([
                     'question_text' => 'required|string',
@@ -895,7 +902,7 @@ class QuestionController extends Controller
                         'question_html' => !empty($questionHtml) ? $questionHtml : null,
                         'question_type_id' => (string)$questionType,
                         'points' => $points,
-                        'answer_key' => !empty($answerKey) ? json_encode(array_map('intval', $answerKey)) : null,
+                        'answer_key' => !empty($answerKey) ? $this->encodeZeroBasedAnswerKey($answerKey) : null,
                         'choices' => !empty($choices) ? json_encode($choices) : null,
                         'choice_html' => !empty($choiceHtml) ? json_encode($choiceHtml) : null,
                         'choices_images' => null,
