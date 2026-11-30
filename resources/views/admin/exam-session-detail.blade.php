@@ -96,8 +96,15 @@
                                                     @if(!empty($answer['choices']))
                                                             <div class="mt-2 text-sm text-gray-500">
                                                                 {{-- show available choices --}}
+                                                                @php
+                                                                    $firstChoiceKey = array_key_first($answer['choices']);
+                                                                    $offset = ($firstChoiceKey === 0 || $firstChoiceKey === '0') ? 1 : 0;
+                                                                @endphp
                                                                 @foreach($answer['choices'] as $key => $choice)
-                                                                    <div><strong>{{ $key }}.</strong> {!! nl2br($choice) !!}</div>
+                                                                    @php
+                                                                        $choiceLabel = is_numeric($key) ? chr(64 + (int)$key + $offset) : $key;
+                                                                    @endphp
+                                                                    <div><strong>{{ $choiceLabel }}.</strong> {!! nl2br($choice) !!}</div>
                                                                 @endforeach
                                                             </div>
                                                     @endif

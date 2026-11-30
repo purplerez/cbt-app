@@ -124,6 +124,12 @@ class ExamSessionDetailController extends Controller
                     }
                 }
 
+                // Normalize student answer to letter format for consistent UI & PDF display
+                $displayAnswer = $answer;
+                if ($qtype !== 3 && $answer !== null && $answer !== '') {
+                    $displayAnswer = AnswerKeyHelper::normalizeStudentAnswer($answer, $isOneBasedChoices);
+                }
+
                 // Add to answers array
                 $answers[] = [
                     'question_id' => $questionId,
@@ -132,7 +138,7 @@ class ExamSessionDetailController extends Controller
                     'question_type' => (int)$question->question_type_id,
                     'question_type_name' => $question->questionType->name ?? ($question->getQuestionTypeLabelAttribute() ?? 'Unknown'),
                     'choices' => $choices,
-                    'answer' => $answer,
+                    'answer' => $displayAnswer,
                     'correct_answer' => $displayCorrectAnswer,
                     'answered_at' => $examSession->studentAnswer->last_answered_at ?? null,
                     'is_correct' => $isCorrect,
